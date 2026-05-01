@@ -1,0 +1,287 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}My Dashboard — iSUKURa{% endblock %}
+{% block sidebar %}
+<div class="sidebar-label">Menu</div>
+<nav class="sidebar-nav">
+  <a href="#" class="active" onclick="show('home',this)"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+  <a href="#" onclick="show('new',this)"><span class="nav-icon">➕</span><span>New Request</span></a>
+  <a href="#" onclick="show('history',this)"><span class="nav-icon">📋</span><span>My Requests</span></a>
+</nav>
+{% endblock %}
+
+{% block content %}
+<!-- HOME -->
+<div id="sec-home">
+  <div class="page-header">
+    <h1>Hello, {{ user.first_name|default:"there" }} 👋</h1>
+    <p>Track and manage your waste collection requests</p>
+  </div>
+  <div class="stats-grid">
+    <div class="card stat-card"><div class="stat-icon">📦</div><div class="stat-value" id="sTotal">—</div><div class="stat-label">Total</div></div>
+    <div class="card stat-card"><div class="stat-icon">⏳</div><div class="stat-value" id="sPend">—</div><div class="stat-label">Pending</div></div>
+    <div class="card stat-card"><div class="stat-icon">🚛</div><div class="stat-value" id="sAct">—</div><div class="stat-label">Active</div></div>
+    <div class="card stat-card"><div class="stat-icon">✅</div><div class="stat-value" id="sDone">—</div><div class="stat-label">Completed</div></div>
+  </div>
+  <div class="card section-card">
+    <div class="section-header"><h3>Recent Requests</h3><button class="btn btn-primary btn-sm" onclick="show('new',null)">+ New Request</button></div>
+    <div id="recentList" class="table-wrap"><div class="empty-state"><div class="ei" style="font-size:24px">⏳</div><p>Loading...</p></div></div>
+  </div>
+</div>
+
+<!-- NEW REQUEST -->
+<div id="sec-new" style="display:none">
+  <div class="page-header"><h1>New Collection Request</h1><p>Submit a waste pickup request</p></div>
+  <div class="card" style="max-width:580px;padding:28px;">
+    <div id="reqMsg" class="alert-msg"></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Waste Type *</label>
+        <select class="form-control" id="wasteType">
+          <option value="general">🗑️ General Waste</option>
+          <option value="recyclable">♻️ Recyclable</option>
+          <option value="organic">🌿 Organic</option>
+          <option value="hazardous">⚠️ Hazardous</option>
+          <option value="electronic">💻 Electronic</option>
+          <option value="bulky">📦 Bulky Items</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Urgency *</label>
+        <select class="form-control" id="urgency">
+          <option value="normal">Normal</option>
+          <option value="urgent">Urgent</option>
+          <option value="emergency">🚨 Emergency</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Address / Station Name *</label>
+      <input type="text" class="form-control" id="address" placeholder="e.g. KG 7 Ave, Kicukiro or Nyabugogo Bus Station" value="{{ user.house_number }}">
+    </div>
+    <div class="form-group">
+      <label>Station / Area Name (optional)</label>
+      <input type="text" class="form-control" id="stationName" placeholder="e.g. Nyabugogo Market, Kimironko Sector">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Latitude * <button type="button" class="btn btn-xs btn-outline" onclick="getLocation()" style="margin-left:8px">📍 Use My Location</button></label>
+        <input type="number" class="form-control" id="latitude" step="any" placeholder="-1.9441" value="{{ user.latitude }}">
+      </div>
+      <div class="form-group">
+        <label>Longitude *</label>
+        <input type="number" class="form-control" id="longitude" step="any" placeholder="30.0619" value="{{ user.longitude }}">
+      </div>
+    </div>
+    <div id="locStatus" class="alert-msg alert-info" style="display:none;font-size:13px;padding:8px 12px;"></div>
+    <div class="form-group">
+      <label>Additional Notes</label>
+      <textarea class="form-control" id="description" placeholder="Describe waste quantity, special instructions..."></textarea>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-primary" id="submitBtn" onclick="submitRequest()">Submit Request</button>
+      <button class="btn btn-ghost" onclick="show('home',null)">Cancel</button>
+    </div>
+    <p style="font-size:12px;color:var(--text-muted);margin-top:12px;">ℹ️ Requests are reviewed and assigned within <strong>1 hour</strong> by our team.</p>
+  </div>
+</div>
+
+<!-- HISTORY -->
+<div id="sec-history" style="display:none">
+  <div class="page-header"><h1>My Requests</h1><p>All your collection requests</p></div>
+  <div class="card section-card">
+    <div class="section-header">
+      <h3>Request History</h3>
+      <div class="hactions">
+        <select class="form-control btn-sm" style="padding:7px 12px;width:auto;" onchange="loadHistory(this.value)">
+          <option value="">All Status</option>
+          <option value="pending">Pending</option>
+          <option value="assigned">Assigned</option>
+          <option value="in_progress">In Progress</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>#</th><th>Type</th><th>Urgency</th><th>Location</th><th>Status</th><th>Collector</th><th>Date</th><th>Actions</th></tr></thead>
+        <tbody id="histBody"><tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted)">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal">
+    <div class="modal-header"><h3 id="detailTitle">Request Details</h3><button class="modal-close" onclick="closeModal('detailModal')">✕</button></div>
+    <div class="modal-body" id="detailBody"></div>
+  </div>
+</div>
+
+<!-- CANCEL MODAL -->
+<div class="modal-overlay" id="cancelModal">
+  <div class="modal">
+    <div class="modal-header"><h3>Cancel Request</h3><button class="modal-close" onclick="closeModal('cancelModal')">✕</button></div>
+    <div class="modal-body">
+      <div id="cancelMsg" class="alert-msg"></div>
+      <p style="margin-bottom:14px;color:var(--text-muted);font-size:14px;">Please provide a reason for cancelling this request.</p>
+      <div class="form-group"><label>Reason *</label><textarea class="form-control" id="cancelReason" placeholder="Why are you cancelling this request?"></textarea></div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-danger" id="confirmCancelBtn" onclick="confirmCancel()">Cancel Request</button>
+        <button class="btn btn-ghost" onclick="closeModal('cancelModal')">Keep Request</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let cancelTargetId = null;
+
+function show(name, link) {
+  link = link || null;
+  document.querySelectorAll('[id^="sec-"]').forEach(s => s.style.display='none');
+  document.getElementById('sec-'+name).style.display='block';
+  document.querySelectorAll('.sidebar-nav a').forEach(a => a.classList.remove('active'));
+  if (link) link.classList.add('active');
+  if (name==='home') loadDashboard();
+  if (name==='history') loadHistory();
+}
+
+function getLocation() {
+  const s = document.getElementById('locStatus');
+  s.style.display='block'; s.textContent='📍 Detecting your location...';
+  navigator.geolocation?.getCurrentPosition(p => {
+    document.getElementById('latitude').value = p.coords.latitude.toFixed(6);
+    document.getElementById('longitude').value = p.coords.longitude.toFixed(6);
+    s.textContent = `✅ Location detected: ${p.coords.latitude.toFixed(4)}, ${p.coords.longitude.toFixed(4)}`;
+    setTimeout(()=>s.style.display='none', 3000);
+  }, () => { s.textContent='⚠️ Could not detect location. Please enter manually.'; });
+}
+
+async function loadDashboard() {
+  try {
+    const reqs = await API.get('/api/requests/');
+    document.getElementById('sTotal').textContent = reqs.length;
+    document.getElementById('sPend').textContent  = reqs.filter(r=>r.status==='pending').length;
+    document.getElementById('sAct').textContent   = reqs.filter(r=>['assigned','in_progress'].includes(r.status)).length;
+    document.getElementById('sDone').textContent  = reqs.filter(r=>r.status==='completed').length;
+    const el = document.getElementById('recentList');
+    const recent = reqs.slice(0,6);
+    if (!recent.length) {
+      el.innerHTML='<div class="empty-state"><div class="ei">🗑️</div><p>No requests yet.<br>Submit your first collection request!</p></div>';
+      return;
+    }
+    el.innerHTML = `<table class="data-table"><thead><tr><th>#</th><th>Type</th><th>Urgency</th><th>Status</th><th>Collector</th><th>Date</th><th></th></tr></thead>
+    <tbody>${recent.map(r=>`<tr>
+      <td><b>#${r.id}</b></td>
+      <td>${wasteIcon(r.waste_type)} ${cap(r.waste_type)}</td>
+      <td>${urgBadge(r.urgency)}</td>
+      <td>${badge(r.status)}</td>
+      <td>${r.assigned_collector ? r.assigned_collector.name : '<span style="color:var(--text-muted)">—</span>'}</td>
+      <td>${formatShort(r.created_at)}</td>
+      <td><button class="btn btn-xs btn-outline" onclick="viewDetail(${r.id})">View</button></td>
+    </tr>`).join('')}</tbody></table>`;
+  } catch(e) {}
+}
+
+async function loadHistory(status='') {
+  const tb = document.getElementById('histBody');
+  tb.innerHTML='<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted)">Loading...</td></tr>';
+  try {
+    const reqs = await API.get('/api/requests/' + (status ? '?status='+status : ''));
+    if (!reqs.length) { tb.innerHTML='<tr><td colspan="8"><div class="empty-state"><div class="ei">📭</div><p>No requests found.</p></div></td></tr>'; return; }
+    tb.innerHTML = reqs.map(r=>`<tr>
+      <td><b>#${r.id}</b></td>
+      <td>${wasteIcon(r.waste_type)} ${cap(r.waste_type)}</td>
+      <td>${urgBadge(r.urgency)}</td>
+      <td><div style="font-size:12px">${r.address||'—'}</div>${r.station_name?`<div style="font-size:11px;color:var(--text-muted)">${r.station_name}</div>`:''}</td>
+      <td>${badge(r.status)}</td>
+      <td>${r.assigned_collector ? `<div style="font-size:13px">${r.assigned_collector.name}</div><div style="font-size:11px;color:var(--text-muted)">${r.assigned_collector.phone}</div>` : '—'}</td>
+      <td>${formatShort(r.created_at)}</td>
+      <td class="td-actions">
+        <button class="btn btn-xs btn-outline" onclick="viewDetail(${r.id})">View</button>
+        ${!['completed','cancelled'].includes(r.status)?`<button class="btn btn-xs btn-danger" onclick="startCancel(${r.id})">Cancel</button>`:''}
+      </td>
+    </tr>`).join('');
+  } catch(e) {}
+}
+
+async function viewDetail(id) {
+  try {
+    const r = await API.get(`/api/requests/${id}/`);
+    document.getElementById('detailTitle').textContent = `Request #${r.id}`;
+    document.getElementById('detailBody').innerHTML = `
+      <div style="display:grid;gap:14px">
+        <div class="form-row">
+          <div><div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px">Status</div>${badge(r.status)}</div>
+          <div><div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px">Urgency</div>${urgBadge(r.urgency)}</div>
+          <div><div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px">Waste Type</div>${wasteIcon(r.waste_type)} ${cap(r.waste_type)}</div>
+          <div><div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px">Submitted</div>${formatDate(r.created_at)}</div>
+        </div>
+        <div><div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px">Location</div>
+          <div>${r.address}</div>
+          ${r.station_name?`<div style="color:var(--text-muted);font-size:13px">${r.station_name}</div>`:''}
+          <div class="loc-badge" style="margin-top:6px;font-size:11px">📍 ${r.latitude?.toFixed(5)}, ${r.longitude?.toFixed(5)}</div>
+        </div>
+        ${r.description?`<div><div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px">Notes</div><div style="font-size:14px">${r.description}</div></div>`:''}
+        ${r.assigned_collector?`<div style="background:var(--primary-pale);border-radius:var(--radius);padding:14px">
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px">Assigned Collector</div>
+          <div style="font-weight:700">${r.assigned_collector.name}</div>
+          <div style="font-size:13px;color:var(--text-muted);margin-top:3px">📞 ${r.assigned_collector.phone}</div>
+        </div>`:''}
+        ${r.status==='cancelled'&&r.cancellation_reason?`<div style="background:#fee2e2;border-radius:var(--radius);padding:14px">
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--red);margin-bottom:4px">Cancellation Reason</div>
+          <div style="font-size:14px">${r.cancellation_reason}</div>
+        </div>`:''}
+      </div>`;
+    openModal('detailModal');
+  } catch(e) {}
+}
+
+function startCancel(id) {
+  cancelTargetId = id;
+  document.getElementById('cancelReason').value = '';
+  openModal('cancelModal');
+}
+async function confirmCancel() {
+  const reason = document.getElementById('cancelReason').value.trim();
+  if (!reason) { showMsg('cancelMsg','Please provide a cancellation reason.'); return; }
+  setBtn('confirmCancelBtn', true);
+  try {
+    await API.delete(`/api/requests/${cancelTargetId}/`, {reason});
+    closeModal('cancelModal');
+    loadHistory(); loadDashboard();
+  } catch(e) { showMsg('cancelMsg', errMsg(e)); }
+  finally { setBtn('confirmCancelBtn', false); }
+}
+
+async function submitRequest() {
+  const lat = parseFloat(document.getElementById('latitude').value);
+  const lng = parseFloat(document.getElementById('longitude').value);
+  const addr = document.getElementById('address').value.trim();
+  if (!lat || !lng) { showMsg('reqMsg','Latitude and longitude are required. Click "Use My Location" or enter manually.'); return; }
+  if (!addr) { showMsg('reqMsg','Address or station name is required.'); return; }
+  setBtn('submitBtn', true);
+  try {
+    const r = await API.post('/api/requests/', {
+      waste_type: document.getElementById('wasteType').value,
+      urgency: document.getElementById('urgency').value,
+      address: addr,
+      station_name: document.getElementById('stationName').value.trim(),
+      latitude: lat, longitude: lng,
+      description: document.getElementById('description').value.trim(),
+    });
+    showMsg('reqMsg',`✅ Request #${r.id} submitted! You'll be notified when a collector is assigned (within 1 hour).`,'success');
+    document.getElementById('description').value='';
+    setTimeout(() => show('history', null), 2000);
+  } catch(e) { showMsg('reqMsg', errMsg(e)); }
+  finally { setBtn('submitBtn', false); }
+}
+
+loadDashboard();
+</script>
+{% endblock %}

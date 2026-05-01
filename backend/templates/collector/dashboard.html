@@ -1,0 +1,287 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Collector Dashboard — iSUKURa{% endblock %}
+{% block sidebar %}
+<div class="sidebar-label">Collector</div>
+<nav class="sidebar-nav">
+  <a href="#" class="active" onclick="show('home',this)"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+  <a href="#" onclick="show('pickups',this)"><span class="nav-icon">🚛</span><span>My Pickups</span></a>
+  <a href="#" onclick="show('done',this)"><span class="nav-icon">✅</span><span>Completed</span></a>
+  <a href="#" onclick="show('customers',this)"><span class="nav-icon">👥</span><span>Add Customer</span></a>
+</nav>
+{% endblock %}
+
+{% block content %}
+<!-- HOME -->
+<div id="sec-home">
+  <div class="page-header">
+    <h1>{{ user.first_name|default:"Collector" }}'s Dashboard 🚛</h1>
+    <p>Your assigned waste collection tasks</p>
+  </div>
+  <div class="stats-grid">
+    <div class="card stat-card"><div class="stat-icon">📋</div><div class="stat-value" id="sAsgn">—</div><div class="stat-label">Assigned</div></div>
+    <div class="card stat-card"><div class="stat-icon">🔄</div><div class="stat-value" id="sInProg">—</div><div class="stat-label">In Progress</div></div>
+    <div class="card stat-card"><div class="stat-icon">✅</div><div class="stat-value" id="sToday">—</div><div class="stat-label">Done Today</div></div>
+    <div class="card stat-card"><div class="stat-icon">⭐</div><div class="stat-value" id="sAll">—</div><div class="stat-label">Total Done</div></div>
+  </div>
+  <div class="card section-card">
+    <div class="section-header"><h3>Active Pickups</h3></div>
+    <div id="activeList" style="padding:16px"></div>
+  </div>
+</div>
+
+<!-- PICKUPS -->
+<div id="sec-pickups" style="display:none">
+  <div class="page-header"><h1>My Pickups</h1><p>All assigned collection tasks</p></div>
+  <div class="card section-card">
+    <div class="section-header"><h3>Active Pickups</h3></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>#</th><th>Customer</th><th>Waste</th><th>Urgency</th><th>Location</th><th>Status</th><th>Assigned</th><th>Actions</th></tr></thead>
+        <tbody id="pickupBody"><tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted)">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- COMPLETED -->
+<div id="sec-done" style="display:none">
+  <div class="page-header"><h1>Completed Pickups</h1></div>
+  <div class="card section-card">
+    <div class="section-header"><h3>History</h3></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>#</th><th>Customer</th><th>Waste</th><th>Location</th><th>Assigned</th><th>Completed</th><th>Notes</th></tr></thead>
+        <tbody id="doneBody"><tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted)">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ADD CUSTOMER -->
+<div id="sec-customers" style="display:none">
+  <div class="page-header"><h1>Add Customer</h1><p>Register a new customer to the system</p></div>
+  <div class="card" style="max-width:520px;padding:28px">
+    <div id="custMsg" class="alert-msg"></div>
+    <div class="form-row">
+      <div class="form-group"><label>First Name *</label><input type="text" class="form-control" id="cFirst" placeholder="First name"></div>
+      <div class="form-group"><label>Last Name *</label><input type="text" class="form-control" id="cLast" placeholder="Last name"></div>
+    </div>
+    <div class="form-group"><label>Phone Number *</label><input type="text" class="form-control" id="cPhone" placeholder="+250780000000"></div>
+    <div class="form-group"><label>Address / House No (optional)</label><input type="text" class="form-control" id="cHouse" placeholder="KG 7 Ave, Kicukiro"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Latitude</label><input type="number" class="form-control" id="cLat" step="any" placeholder="-1.9441"></div>
+      <div class="form-group"><label>Longitude</label><input type="number" class="form-control" id="cLng" step="any" placeholder="30.0619"></div>
+    </div>
+    <button class="btn btn-primary" id="addCustBtn" onclick="addCustomer()">Create Customer Account</button>
+    <div id="smsBox" style="display:none;margin-top:16px;background:var(--green-pale);border-radius:var(--radius);padding:14px;">
+      <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:var(--green);margin-bottom:6px;">📱 SMS to share with customer</div>
+      <div id="smsText" style="font-size:13px;line-height:1.6;color:var(--text)"></div>
+    </div>
+  </div>
+</div>
+
+<!-- CANCEL MODAL (collector) -->
+<div class="modal-overlay" id="cancelModal">
+  <div class="modal">
+    <div class="modal-header"><h3>Cancel Request</h3><button class="modal-close" onclick="closeModal('cancelModal')">✕</button></div>
+    <div class="modal-body">
+      <div id="colCancelMsg" class="alert-msg"></div>
+      <p style="margin-bottom:14px;color:var(--text-muted);font-size:14px;">Provide a reason for cancellation. The customer will be notified.</p>
+      <div class="form-group"><label>Reason *</label><textarea class="form-control" id="colCancelReason" placeholder="Reason for cancellation..."></textarea></div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-danger" id="colCancelConfirm" onclick="doCancel()">Cancel Request</button>
+        <button class="btn btn-ghost" onclick="closeModal('cancelModal')">Keep</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PICKUP DETAIL MODAL -->
+<div class="modal-overlay" id="pickupModal">
+  <div class="modal">
+    <div class="modal-header"><h3>Pickup #<span id="pmId"></span></h3><button class="modal-close" onclick="closeModal('pickupModal')">✕</button></div>
+    <div class="modal-body" id="pmBody"></div>
+    <div class="modal-footer" id="pmActions"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let cancelTargetReqId = null;
+
+function show(name, link) {
+  link = link || null;
+  document.querySelectorAll('[id^="sec-"]').forEach(s=>s.style.display='none');
+  document.getElementById('sec-'+name).style.display='block';
+  document.querySelectorAll('.sidebar-nav a').forEach(a=>a.classList.remove('active'));
+  if(link) link.classList.add('active');
+  if(name==='home') loadDashboard();
+  if(name==='pickups') loadPickups();
+  if(name==='done') loadDone();
+}
+
+async function loadDashboard() {
+  try {
+    const pickups = await API.get('/api/pickups/');
+    const today = new Date().toDateString();
+    const active = pickups.filter(p=>!p.completed_time);
+    const done   = pickups.filter(p=>p.completed_time);
+    const todayDone = done.filter(p=>new Date(p.completed_time).toDateString()===today);
+    document.getElementById('sAsgn').textContent   = active.filter(p=>p.request_info.status==='assigned').length;
+    document.getElementById('sInProg').textContent = active.filter(p=>p.request_info.status==='in_progress').length;
+    document.getElementById('sToday').textContent  = todayDone.length;
+    document.getElementById('sAll').textContent    = done.length;
+
+    const el = document.getElementById('activeList');
+    if (!active.length) { el.innerHTML='<div class="empty-state"><div class="ei">🎉</div><p>No active pickups right now!</p></div>'; return; }
+    el.innerHTML = active.map(p=>`
+      <div class="card pickup-card fade-in ${p.request_info.status==='in_progress'?'in-progress':''}">
+        <div class="pc-top">
+          <div>
+            <div class="pc-title">${wasteIcon(p.request_info.waste_type)} ${cap(p.request_info.waste_type)} — Request #${p.request_info.id}</div>
+            <div class="pc-meta">📍 ${p.request_info.address}${p.request_info.station_name?' · '+p.request_info.station_name:''}</div>
+            <div class="pc-meta">👤 ${p.request_info.user_info?.first_name||''} ${p.request_info.user_info?.last_name||''} &nbsp;📞 ${p.request_info.user_info?.phone||''}</div>
+            <div class="pc-meta" style="margin-top:6px">${badge(p.request_info.status)} ${urgBadge(p.request_info.urgency)}</div>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="openPickupModal(${p.id})">Details</button>
+        </div>
+        <div class="pc-actions">
+          ${!p.accepted_time?`<button class="btn btn-green btn-sm" onclick="quickAction(${p.id},'accept')">✅ Accept</button>`:''}
+          ${p.accepted_time&&!p.completed_time?`<button class="btn btn-amber btn-sm" onclick="quickAction(${p.id},'complete')">🏁 Mark Complete</button>`:''}
+          ${!['completed'].includes(p.request_info.status)?`<button class="btn btn-danger btn-sm" onclick="startCancel(${p.request_info.id})">Cancel</button>`:''}
+        </div>
+      </div>`).join('');
+  } catch(e) {}
+}
+
+async function loadPickups() {
+  const tb = document.getElementById('pickupBody');
+  try {
+    const pickups = (await API.get('/api/pickups/')).filter(p=>!p.completed_time);
+    if (!pickups.length) { tb.innerHTML='<tr><td colspan="8"><div class="empty-state"><div class="ei">📭</div><p>No active pickups.</p></div></td></tr>'; return; }
+    tb.innerHTML = pickups.map(p=>`<tr>
+      <td><b>#${p.id}</b></td>
+      <td>${p.request_info.user_info?.first_name||''} ${p.request_info.user_info?.last_name||''}<br><small style="color:var(--text-muted)">${p.request_info.user_info?.phone||''}</small></td>
+      <td>${wasteIcon(p.request_info.waste_type)} ${cap(p.request_info.waste_type)}</td>
+      <td>${urgBadge(p.request_info.urgency)}</td>
+      <td><div style="font-size:12px">${p.request_info.address}</div></td>
+      <td>${badge(p.request_info.status)}</td>
+      <td>${formatShort(p.assigned_time)}</td>
+      <td class="td-actions">
+        ${!p.accepted_time?`<button class="btn btn-xs btn-green" onclick="quickAction(${p.id},'accept')">Accept</button>`:''}
+        ${p.accepted_time&&!p.completed_time?`<button class="btn btn-xs btn-amber" onclick="quickAction(${p.id},'complete')">Complete</button>`:''}
+        <button class="btn btn-xs btn-ghost" onclick="openPickupModal(${p.id})">View</button>
+      </td>
+    </tr>`).join('');
+  } catch(e) {}
+}
+
+async function loadDone() {
+  const tb = document.getElementById('doneBody');
+  try {
+    const pickups = (await API.get('/api/pickups/')).filter(p=>p.completed_time);
+    if (!pickups.length) { tb.innerHTML='<tr><td colspan="7"><div class="empty-state"><div class="ei">📋</div><p>No completed pickups yet.</p></div></td></tr>'; return; }
+    tb.innerHTML = pickups.map(p=>`<tr>
+      <td>#${p.id}</td>
+      <td>${p.request_info.user_info?.first_name||''} ${p.request_info.user_info?.last_name||''}</td>
+      <td>${wasteIcon(p.request_info.waste_type)} ${cap(p.request_info.waste_type)}</td>
+      <td>${p.request_info.address}</td>
+      <td>${formatShort(p.assigned_time)}</td>
+      <td>${formatShort(p.completed_time)}</td>
+      <td style="max-width:180px;font-size:12px;color:var(--text-muted)">${p.notes||'—'}</td>
+    </tr>`).join('');
+  } catch(e) {}
+}
+
+async function quickAction(pid, action) {
+  try {
+    await API.patch(`/api/pickups/${pid}/`, {action});
+    loadDashboard(); loadPickups();
+  } catch(e) { alert(errMsg(e)); }
+}
+
+async function openPickupModal(pid) {
+  try {
+    const p = await API.get(`/api/pickups/${pid}/`);
+    document.getElementById('pmId').textContent = pid;
+    document.getElementById('pmBody').innerHTML = `
+      <div style="display:grid;gap:12px">
+        <div class="form-row">
+          <div><b style="font-size:11px;text-transform:uppercase;color:var(--text-muted)">Waste Type</b><br>${wasteIcon(p.request_info.waste_type)} ${cap(p.request_info.waste_type)}</div>
+          <div><b style="font-size:11px;text-transform:uppercase;color:var(--text-muted)">Status</b><br>${badge(p.request_info.status)}</div>
+          <div><b style="font-size:11px;text-transform:uppercase;color:var(--text-muted)">Urgency</b><br>${urgBadge(p.request_info.urgency)}</div>
+          <div><b style="font-size:11px;text-transform:uppercase;color:var(--text-muted)">Assigned</b><br>${formatShort(p.assigned_time)}</div>
+        </div>
+        <div><b style="font-size:11px;text-transform:uppercase;color:var(--text-muted)">Location</b>
+          <div>${p.request_info.address}</div>
+          ${p.request_info.station_name?`<div style="font-size:12px;color:var(--text-muted)">${p.request_info.station_name}</div>`:''}
+          <div class="loc-badge" style="margin-top:4px;font-size:11px">📍 ${p.request_info.latitude?.toFixed(5)}, ${p.request_info.longitude?.toFixed(5)}</div>
+        </div>
+        <div><b style="font-size:11px;text-transform:uppercase;color:var(--text-muted)">Customer</b>
+          <div>${p.request_info.user_info?.first_name||''} ${p.request_info.user_info?.last_name||''}</div>
+          <div style="font-size:13px;color:var(--text-muted)">📞 ${p.request_info.user_info?.phone||'—'}</div>
+        </div>
+        ${p.request_info.description?`<div><b style="font-size:11px;text-transform:uppercase;color:var(--text-muted)">Customer Notes</b><div style="font-size:14px">${p.request_info.description}</div></div>`:''}
+        <div class="form-group" style="margin-bottom:0"><label>Your Notes</label><textarea class="form-control" id="pmNotes" placeholder="Add collection notes...">${p.notes||''}</textarea></div>
+      </div>`;
+    const btns = document.getElementById('pmActions');
+    btns.innerHTML = '';
+    if (!p.accepted_time) btns.innerHTML += `<button class="btn btn-green" onclick="actionAndClose(${p.id},'accept')">✅ Accept Pickup</button>`;
+    if (p.accepted_time && !p.completed_time) btns.innerHTML += `<button class="btn btn-amber" onclick="actionAndClose(${p.id},'complete')">🏁 Mark Complete</button>`;
+    btns.innerHTML += `<button class="btn btn-ghost" onclick="saveNotes(${p.id})">Save Notes</button>`;
+    openModal('pickupModal');
+  } catch(e) {}
+}
+async function actionAndClose(pid, action) {
+  const notes = document.getElementById('pmNotes').value;
+  await API.patch(`/api/pickups/${pid}/`, {action, notes});
+  closeModal('pickupModal'); loadDashboard(); loadPickups();
+}
+async function saveNotes(pid) {
+  const notes = document.getElementById('pmNotes').value;
+  await API.patch(`/api/pickups/${pid}/`, {notes});
+  closeModal('pickupModal');
+}
+
+function startCancel(reqId) {
+  cancelTargetReqId = reqId;
+  document.getElementById('colCancelReason').value='';
+  openModal('cancelModal');
+}
+async function doCancel() {
+  const reason = document.getElementById('colCancelReason').value.trim();
+  if (!reason) { showMsg('colCancelMsg','Reason is required.'); return; }
+  setBtn('colCancelConfirm', true);
+  try {
+    await API.delete(`/api/requests/${cancelTargetReqId}/`, {reason});
+    closeModal('cancelModal'); loadDashboard();
+  } catch(e) { showMsg('colCancelMsg', errMsg(e)); }
+  finally { setBtn('colCancelConfirm', false); }
+}
+
+async function addCustomer() {
+  const fn = document.getElementById('cFirst').value.trim();
+  const ln = document.getElementById('cLast').value.trim();
+  const ph = document.getElementById('cPhone').value.trim();
+  if (!fn || !ph) { showMsg('custMsg','First name and phone are required.'); return; }
+  setBtn('addCustBtn', true);
+  try {
+    const r = await API.post('/api/auth/users/', {
+      first_name:fn, last_name:ln, phone:ph, role:'customer',
+      house_number: document.getElementById('cHouse').value.trim(),
+      latitude: document.getElementById('cLat').value || null,
+      longitude: document.getElementById('cLng').value || null,
+    });
+    showMsg('custMsg',`✅ Customer "${fn} ${ln}" created (${r.user.username})`,'success');
+    document.getElementById('smsBox').style.display='block';
+    document.getElementById('smsText').textContent = r.sms_preview;
+    ['cFirst','cLast','cPhone','cHouse','cLat','cLng'].forEach(id=>document.getElementById(id).value='');
+  } catch(e) { showMsg('custMsg', errMsg(e)); }
+  finally { setBtn('addCustBtn', false); }
+}
+
+loadDashboard();
+</script>
+{% endblock %}
